@@ -1,0 +1,8 @@
+*.bam
+*.gtf
+*.fa
+*.fasta
+*.fastq
+*.fastq.gz
+*.bai
+.nextflow.log*
