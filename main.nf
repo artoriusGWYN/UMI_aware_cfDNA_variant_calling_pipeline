@@ -20,12 +20,6 @@ include {VEP as VEP} from './modules_general/VEP.nf'
 include {BCF_REPORT as BCF_REPORT} from './modules_general/bcftools_report.nf'
 include {REPORT as REPORT} from './modules_general/report.nf'
 
-
-
-
-
-
-
 workflow {
     // Get paired FASTQ files from the specified path
 

@@ -8,6 +8,13 @@ Le pipeline intègre la **gestion des UMI** et la **génération de reads consen
 
 Implémenté avec **Nextflow** et utilisant **Docker**, il automatise l’ensemble des étapes, depuis le contrôle qualité des données brutes jusqu’à l’annotation des variants, et produit un **rapport synthétique orienté interprétation clinique**.
 
+
+## Pré-requis sur les données d’entrée (UMI)
+
+**Important :**
+
+Le pipeline **suppose que les UMI ont déjà été extraites** et sont **intégrées dans l’en-tête des reads** 
+
 ---
 
 ## Objectifs du pipeline

@@ -2,6 +2,11 @@ process FASTP {
     tag "fastp_${sample_id}_run"
     publishDir 'fastp_results_', mode: 'symlink'
 
+    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    'https://depot.galaxyproject.org/singularity/fastp:0.20.1--0' :
+    'biocontainers/fastp:v0.20.1_cv1' }"
+
+
     input: 
     tuple val(sample_id), path(sample_path)
 
