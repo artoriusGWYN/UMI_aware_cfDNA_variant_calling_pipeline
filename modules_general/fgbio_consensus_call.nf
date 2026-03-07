@@ -1,6 +1,5 @@
 process FGBIO_CONSENSUS {
     publishDir 'fgbio_consensus', mode: 'symlink'
-
     tag "fgbio_consensus_${sample_id}_run"
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
@@ -11,7 +10,7 @@ process FGBIO_CONSENSUS {
     tuple val(sample_id), path(file_grouped)
 
     output:
-    path "${sample_id}_consensus.bam", emit: consensus
+    tuple val(sample_id), path("${sample_id}_consensus.bam"), emit: consensus
 
     script:
     """

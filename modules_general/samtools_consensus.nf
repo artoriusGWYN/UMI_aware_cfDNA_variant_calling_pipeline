@@ -1,7 +1,5 @@
 process SAMTOOLS_CONSENSUS {
-
     tag "samtools_consensus_${sample_id}_run"
-
     publishDir "GATK_INPUT", mode: 'symlink'
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
@@ -15,9 +13,9 @@ process SAMTOOLS_CONSENSUS {
     tuple val(sample_id), path(file_bam)
 
     output:
-    path "${sample_id}_GATK_INPUT", emit: input_dir 
-    path "${sample_id}_GATK_INPUT/${sample_id}_sorted.bam",     emit: bam
-    path "${sample_id}_GATK_INPUT/${sample_id}_sorted.bam.bai", emit: bai
+    tuple val(sample_id), path("${sample_id}_GATK_INPUT"),                            emit: input_dir
+    tuple val(sample_id), path("${sample_id}_GATK_INPUT/${sample_id}_sorted.bam"),     emit: bam
+    tuple val(sample_id), path("${sample_id}_GATK_INPUT/${sample_id}_sorted.bam.bai"), emit: bai
 
     script:
     """

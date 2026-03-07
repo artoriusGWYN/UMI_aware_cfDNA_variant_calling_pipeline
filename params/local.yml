@@ -1,4 +1,4 @@
-pair: "/home/vy/bioinformatics1/family_data/var_umi_snv_2000/var_umi_snv_2000_R{1,2}.fastq"
+lpair: "/home/vy/bioinformatics1/family_data/var_umi_snv_2000/var_umi_snv_2000_R{1,2}.fastq"
 read_R1: "/home/vy/bioinformatics1/family_data/var_umi_snv_2000/var_umi_snv_2000_R1.fastq"
 read_R2: "/home/vy/bioinformatics1/family_data/var_umi_snv_2000/var_umi_snv_2000_R2.fastq"
 field_delimiter: "_"

@@ -1,136 +1,148 @@
-include {FASTP as FASTP} from './modules_general/fastp.nf'
-include {FASTQC as FASTQC} from './modules_general/fastqc.nf'
-include {BWA_INDEX as BWA_INDEX} from './modules_general/index2.nf'
-include {BWA_MEM as BWA_MEM } from './modules_general/align.nf'
-include {SORTING as SORTING} from './modules_general/sort.nf'
-include {FGBIO_FIXMATE as FGBIO_FIXMATE } from './modules_general/fgbio_fixmate.nf'
-include {SAMTOOLS as SAMTOOLS } from './modules_general/samtools.nf'
-include {FGBIO_COPY as FGBIO_COPY } from './modules_general/fgbio_copy.nf'
-include {FGBIO_GROUP as FGBIO_GROUP } from './modules_general/fgbio_group.nf'
-include {FGBIO_CONSENSUS as FGBIO_CONSENSUS } from './modules_general/fgbio_consensus_call.nf' 
-include {BAM_TO_FASTQ as BAM_TO_FASTQ } from './modules_general/bam_to_fastq.nf'
-include {BWA_MEM2 as BWA_MEM_2 } from './modules_general/BWA2.nf'
-include {GATK_METADATA as GATK_METADATA } from './modules_general/GATK_METADATA.nf'
-include {SAMTOOLS_CONSENSUS as SAMTOOLS_CONSENSUS } from './modules_general/samtools_consensus.nf'
-include {SAMTOOLS_INDEX as SAMTOOLS_INDEX } from './modules_general/samtools_indexe.nf'
-include {GATK_INDEX as GATK_INDEX } from './modules_general/GATK_index.nf'
-include {MUTECT2 as MUTECT2 } from './modules_general/GATK.nf'
-include {GATK_FILTERING as GATK_FILTERING } from './modules_general/mutect_filter.nf'
-include {VEP as VEP} from './modules_general/VEP.nf'
-include {BCF_REPORT as BCF_REPORT} from './modules_general/bcftools_report.nf'
-include {REPORT as REPORT} from './modules_general/report.nf'
+include { FASTP } from './modules_general/fastp.nf'
+include { FASTQC} from './modules_general/fastqc.nf'
+include { BWA_INDEX } from './modules_general/index2.nf'
+include { BWA_MEM } from './modules_general/align.nf'
+include { SORTING } from './modules_general/sort.nf'
+include { FGBIO_FIXMATE } from './modules_general/fgbio_fixmate.nf'
+include { SAMTOOLS } from './modules_general/samtools.nf'
+include { FGBIO_COPY } from './modules_general/fgbio_copy.nf'
+include { FGBIO_GROUP } from './modules_general/fgbio_group.nf'
+include { FGBIO_CONSENSUS} from './modules_general/fgbio_consensus_call.nf'
+include { BAM_TO_FASTQ } from './modules_general/bam_to_fastq.nf'
+include { BWA_MEM2 } from './modules_general/BWA2.nf'
+include { GATK_METADATA  } from './modules_general/GATK_METADATA.nf'
+include { SAMTOOLS_CONSENSUS } from './modules_general/samtools_consensus.nf'
+include { SAMTOOLS_INDEX } from './modules_general/samtools_indexe.nf'
+include { GATK_INDEX } from './modules_general/GATK_index.nf'
+include { MUTECT2 } from './modules_general/GATK.nf'
+include { GATK_FILTERING } from './modules_general/mutect_filter.nf'
+include { VEP } from './modules_general/VEP.nf'
+include { BCF_REPORT } from './modules_general/bcftools_report.nf'
+include { REPORT } from './modules_general/report.nf'
+
+
+
+// Parameter validation 
+
+def checkParams() {
+    assert params.pair       : "ERROR: --pair is required"
+    assert params.genome_ref : "ERROR: --genome_ref is required"
+    assert params.tumor_name : "ERROR: --tumor_name is required"
+    assert params.cache      : "ERROR: --cache (VEP cache dir) is required"
+    assert params.assembly   : "ERROR: --assembly is required"
+    assert params.fasta      : "ERROR: --fasta is required"
+    assert file(params.clinVar).exists()       : "ERROR: ClinVar file not found: ${params.clinVar}"
+    assert file(params.clinVar_index).exists() : "ERROR: ClinVar index not found: ${params.clinVar_index}"
+    assert file(params.gnomad).exists()        : "ERROR: gnomAD file not found: ${params.gnomad}"
+    assert file(params.gnomad_index).exists()  : "ERROR: gnomAD index not found: ${params.gnomad_index}"
+}
 
 workflow {
-    // Get paired FASTQ files from the specified path
 
-    fastp_input = Channel.fromFilePairs(params.pair)
-    sample_id_ch = fastp_input.map{sample_id, reads -> sample_id}
+    checkParams()
+
     
-    // Perform adapter trimming and quality filtering
-
-    fastp_result = FASTP(fastp_input)
-
-    // Prepare input for FastQC by combining sample IDs with trimmed reads
-
-    fastQC_input = sample_id_ch.combine(fastp_result.pair_R1).combine(fastp_result.pair_R2).map{sample_id, pair1, pair2 -> [sample_id, [ pair1, pair2 ]]}
-    fastqc_result = FASTQC(fastQC_input)
+    // Reference genome — indexed once, shared across all samples
     
-    // Index the reference genome for BWA
+    genome_ch   = Channel.fromPath(params.genome_ref)
+    index_ch    = BWA_INDEX(genome_ch)
 
-    genome_ch = Channel.fromPath(params.genome_ref)
-    index_ch = BWA_INDEX(genome_ch)
+    ref_name    = file(params.genome_ref).name      // e.g. hg38.fa
+    ref_base    = file(params.genome_ref).baseName  // e.g. hg38
 
-    ref_name = file(params.genome_ref).name
-    ref_base = file(params.genome_ref).baseName
+    // Index reference for samtools (.fai) and GATK (.dict)
+    // Both run once and do not need to feed into per-sample channels
+    SAMTOOLS_INDEX(ref_name, index_ch.index)
+    GATK_INDEX(ref_base,     index_ch.index)
 
-     // Align reads to the reference genome using BWA MEM
+    
+    // Per-sample input  [sample_id, [R1, R2]]
+    
+    reads_ch = Channel.fromFilePairs(params.pair)
 
-    bwa_input = sample_id_ch.combine(fastp_result.pair_R1).combine(fastp_result.pair_R2)
-    bwa_output = BWA_MEM(bwa_input, index_ch.index  , ref_name) 
+    
+    // QC & trimming
+    
+    // FASTP emits: tuple val(sample_id), path(R1), path(R2)
+    fastp_out   = FASTP(reads_ch)
 
-    // Sort BAM files
+    // FASTQC expects: tuple val(sample_id), path([R1, R2])
+    fastqc_in   = fastp_out.trimmed.map { sid, r1, r2 -> [ sid, [ r1, r2 ] ] }
+    FASTQC(fastqc_in)
 
-    sort_input = sample_id_ch.combine(bwa_output.sam)
-    sort_output = SORTING(sort_input)
+    
+    // First alignment (raw reads)
+    
+    // BWA_MEM expects: tuple val(sample_id), path(r1), path(r2)
+    bwa_out     = BWA_MEM(fastp_out.trimmed, index_ch.index, ref_name)
 
-    // Fix mate information in BAM files
+    
+    // Sort by name (required by fgbio SetMateInformation)
+    
+    sort_out    = SORTING(bwa_out.sam)
 
-    fgbio_setmate_input = sample_id_ch.combine(sort_output.sorted)
-    fgbio_setmate_output = FGBIO_FIXMATE(fgbio_setmate_input)
+    
+    // UMI processing
+    
+    fixmate_out   = FGBIO_FIXMATE(sort_out.sorted)
+    samtools_out  = SAMTOOLS(fixmate_out.bam)
+    fgbio_copy_out = FGBIO_COPY(samtools_out.bam, params.field_delimiter)
+    fgbio_group_out = FGBIO_GROUP(fgbio_copy_out.grouped)
+    consensus_out  = FGBIO_CONSENSUS(fgbio_group_out.grouped)
 
-    // Process BAM files with samtools (BAM + index)
+    
+    // Convert consensus BAM → FASTQ → realign
+    
+    fastq_out   = BAM_TO_FASTQ(consensus_out.consensus)
+    bwa2_out    = BWA_MEM2(fastq_out.fq, index_ch.index, ref_name)
 
-    samtools_input = sample_id_ch.combine(fgbio_setmate_output.bam)
-    samtools_output = SAMTOOLS(samtools_input)    // => bam, bai 
+    
+    // Add read group metadata (uses sample_id and tumor_name)
+    metadata_out = GATK_METADATA(bwa2_out.sam, params.tumor_name)
 
-    // Copy and tag UMI information
+    
+    // Coordinate sort + index consensus BAM for GATK
+    
+    samtools_consensus_out = SAMTOOLS_CONSENSUS(metadata_out.metadata)
 
-    fgbio_copy_input = sample_id_ch.combine(samtools_output.bam)
-    fgbio_copy_output = FGBIO_COPY(fgbio_copy_input, params.field_delimiter) // => RX tagged grouped
+    
+    // Variant calling
+    
+    mutect2_out = MUTECT2(
+        samtools_consensus_out.bam,
+        index_ch.index,
+        ref_name,
+        params.tumor_name
+    )
 
-    // Group reads by UMI
+    
+    // Filter variants — pass vcf, index, and stats as separate tuples
+    
+    filtering_out = GATK_FILTERING(
+        mutect2_out.vcf,
+        mutect2_out.indexed,
+        mutect2_out.stats,
+        ref_name,
+        index_ch.index
+    )
 
-    fgbio_group_input = sample_id_ch.combine(fgbio_copy_output.grouped)
-    fgbio_group_output = FGBIO_GROUP(fgbio_group_input)
+    
+    // Annotation
+    
+    vep_out = VEP(
+        filtering_out.mutect_filtered,
+        params.cache,
+        params.assembly,
+        params.fasta,
+        params.clinVar,
+        params.clinVar_index,
+        params.gnomad,
+        params.gnomad_index
+    )
 
-     // Generate consensus reads for each UMI group
-
-    fgbio_consensus_input = sample_id_ch.combine(fgbio_group_output.grouped)
-    fgbio_consensus_output = FGBIO_CONSENSUS(fgbio_consensus_input)
-
-    // Convert consensus BAM back to FASTQ for realignment
-
-    fastq_input = sample_id_ch.combine(fgbio_consensus_output.consensus)
-    fastq_out = BAM_TO_FASTQ(fastq_input)
-
-    // Realign consensus reads to the reference genome
-
-    bwa2_input = sample_id_ch.combine(fastq_out)
-    bwa2_output = BWA_MEM_2(bwa2_input, index_ch.index, ref_name) 
-
-    // Add metadata for GATK processing
-
-    metadata_addition_input = sample_id_ch.combine(bwa2_output.sam)
-    metadata_addition_output = GATK_METADATA(metadata_addition_input) 
-
-    // Index consensus BAM files for variant calling
-
-    samtools_consensus_input = sample_id_ch.combine(metadata_addition_output.metadata)
-    samtools_consensus_output = SAMTOOLS_CONSENSUS(samtools_consensus_input)
-
-    samtools_output =   SAMTOOLS_INDEX(ref_name, index_ch.index )
-
-    // Index reference genome (for GATK)
-
-    gatk_index_output = GATK_INDEX(ref_base, index_ch.index )
-
-    // Call somatic variants with Mutect2
-
-    mutect2_input = sample_id_ch.combine(samtools_consensus_output.bam)
-    mutect2_output = MUTECT2(mutect2_input, index_ch.index , ref_name, params.tumor_name)
-
-    // Filter Mutect2 variants
-
-    mutect2_filtering_input = sample_id_ch.combine(mutect2_output.vcf)
-    mutect2_filtering_output = GATK_FILTERING(mutect2_filtering_input, ref_name, index_ch.index,mutect2_output.indexed, mutect2_output.stats )
-
-    // Annotate filtered variants with VEP
-
-    vep_input = sample_id_ch.combine(mutect2_filtering_output.mutect_filtered.map { file(it) })
-
-    vep_output = VEP(vep_input, params.cache, params.assembly, params.fasta, params.clinVar, params.clinVar_index, params.gnomad, params.gnomad_index)
-
-    // Generate tabular report of annotated variants
-
-    bcftools_report_input = sample_id_ch.combine(vep_output.vep_annotated)
-    bcftools_report_output = BCF_REPORT(bcftools_report_input)
-
-    // Produce the final report
-
-    final_report_input = sample_id_ch.combine(bcftools_report_output.report_tsv)
-    final_report_output = REPORT(final_report_input)
-
-
-
-
+    
+    // Reporting
+    
+    bcf_out    = BCF_REPORT(vep_out.vep_annotated)
+    REPORT(bcf_out.report_tsv)
 }

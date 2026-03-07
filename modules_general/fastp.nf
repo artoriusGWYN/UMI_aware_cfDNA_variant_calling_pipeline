@@ -1,18 +1,16 @@
 process FASTP {
     tag "fastp_${sample_id}_run"
-    publishDir 'fastp_results_', mode: 'symlink'
+    publishDir 'fastp_results', mode: 'symlink'
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
     'https://depot.galaxyproject.org/singularity/fastp:0.20.1--0' :
     'biocontainers/fastp:v0.20.1_cv1' }"
 
-
-    input: 
+    input:
     tuple val(sample_id), path(sample_path)
 
     output:
-    path "${sample_id}_clean_R1.fq.gz", emit: pair_R1
-    path "${sample_id}_clean_R2.fq.gz", emit: pair_R2
+    tuple val(sample_id), path("${sample_id}_clean_R1.fq.gz"), path("${sample_id}_clean_R2.fq.gz"), emit: trimmed
     path "*_report*", emit: reports
 
     when:

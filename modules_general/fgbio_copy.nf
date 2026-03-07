@@ -1,6 +1,5 @@
 process FGBIO_COPY {
     publishDir 'fgbio_copy', mode: 'symlink'
-
     tag "fgbio_copy_${sample_id}_run"
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
@@ -15,7 +14,7 @@ process FGBIO_COPY {
     val(field_delimiter)
 
     output:
-    path "${sample_id}_fgbio_copy.bam", emit: grouped
+    tuple val(sample_id), path("${sample_id}_fgbio_copy.bam"), emit: grouped
 
     script:
     """

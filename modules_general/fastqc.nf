@@ -6,12 +6,11 @@ process FASTQC {
     'https://depot.galaxyproject.org/singularity/fastqc:0.11.9--0' :
     'quay.io/biocontainers/fastqc:0.11.9--0' }"
 
-
     input:
     tuple val(sample_id), path(pair_file)
 
     output:
-    path "${sample_id}_pair_file_qc_report", emit: pair_file_QCreport
+    tuple val(sample_id), path("${sample_id}_pair_file_qc_report"), emit: pair_file_QCreport
 
     when:
     task.ext.when == null || task.ext.when
@@ -22,4 +21,3 @@ process FASTQC {
     fastqc -nogroup ${pair_file} -o ${sample_id}_pair_file_qc_report
     """
 }
-

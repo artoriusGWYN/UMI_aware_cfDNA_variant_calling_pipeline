@@ -1,6 +1,5 @@
 process FGBIO_FIXMATE {
     tag "fixmate_${sample_id}"
-
     publishDir "FGBIO_FIXMATE", mode: 'symlink'
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
@@ -11,7 +10,7 @@ process FGBIO_FIXMATE {
     tuple val(sample_id), path(sorted_bam)
 
     output:
-    path "${sample_id}_fixmate.bam", emit: bam
+    tuple val(sample_id), path("${sample_id}_fixmate.bam"), emit: bam
 
     when:
     task.ext.when == null || task.ext.when

@@ -2,15 +2,11 @@ process REPORT {
     publishDir 'REPORT', mode: 'copy'
     tag "report_${sample_id}_run"
 
-
-
-    input: 
+    input:
     tuple val(sample_id), path(file_tsv)
 
-    output: 
+    output:
     path "${sample_id}_report.html", emit: report
-
-    
 
     shell:
     '''
@@ -18,13 +14,13 @@ process REPORT {
     import pandas as pd
     import sys
 
-    column_names = ['CHROM', 'POS', 'REF', 'ALT', 'SYMBOL', 'Gene', 'Feature', 
+    column_names = ['CHROM', 'POS', 'REF', 'ALT', 'SYMBOL', 'Gene', 'Feature',
                     'Consequence', 'IMPACT', 'HGVSc', 'HGVSp', 'ClinVar_SIG', 'gnomAD_AF']
 
     try:
-        df = pd.read_csv('!{file_tsv}', 
-                         sep=r'\\s+', 
-                         names=column_names, 
+        df = pd.read_csv('!{file_tsv}',
+                         sep='\t',
+                         names=column_names,
                          header=None,
                          engine='python',
                          on_bad_lines='warn')
@@ -54,10 +50,10 @@ process REPORT {
             </div>
             <script>
                 $(document).ready( function () {{
-                    $('#variantTable').DataTable({{ 
-                        "scrollX": true, 
+                    $('#variantTable').DataTable({{
+                        "scrollX": true,
                         "pageLength": 25,
-                        "dom": 'Bfrtip' 
+                        "dom": 'Bfrtip'
                     }});
                 }} );
             </script>

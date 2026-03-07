@@ -1,6 +1,5 @@
 process BWA_MEM {
     tag "bwa_${sample_id}"
-
     publishDir "BWA_ALIGN", mode: 'symlink'
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
@@ -13,7 +12,7 @@ process BWA_MEM {
     val ref_name
 
     output:
-    path "${sample_id}.sam", emit: sam
+    tuple val(sample_id), path("${sample_id}.sam"), emit: sam
 
     when:
     task.ext.when == null || task.ext.when

@@ -1,6 +1,5 @@
 process SORTING {
     tag "sort_${sample_id}"
-
     publishDir "SORTED_BAM", mode: 'symlink'
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
@@ -11,7 +10,7 @@ process SORTING {
     tuple val(sample_id), path(file_sam)
 
     output:
-    path "${sample_id}_sorted.bam", emit: sorted
+    tuple val(sample_id), path("${sample_id}_sorted.bam"), emit: sorted
 
     when:
     task.ext.when == null || task.ext.when

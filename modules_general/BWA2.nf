@@ -3,7 +3,6 @@ process BWA_MEM2 {
     cpus 11
 
     tag "BWA2_${sample_id}_run"
-
     publishDir "BWA_ALIGN", mode: 'symlink'
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
@@ -16,7 +15,7 @@ process BWA_MEM2 {
     val ref_name
 
     output:
-    path "${sample_id}.sam", emit: sam
+    tuple val(sample_id), path("${sample_id}_consensus.sam"), emit: sam
 
     when:
     task.ext.when == null || task.ext.when
@@ -24,6 +23,6 @@ process BWA_MEM2 {
     script:
     """
     bwa mem -M ${index_dir}/${ref_name} ${fastq} \
-    > ${sample_id}.sam
+    > ${sample_id}_consensus.sam
     """
 }
